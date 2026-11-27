@@ -18,44 +18,77 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     Google,
     Credentials({
       async authorize(credentials) {
+        console.log("🔵 [AUTHORIZE] Начало. Получены credentials:", credentials);
+
         const validatedFields = SignInSchema.safeParse(credentials);
 
-        if (validatedFields.success) {
-          const { email, password } = validatedFields.data;
+        if (!validatedFields.success) {
+          console.log("🔴 [AUTHORIZE] Валидация НЕ пройдена:", validatedFields.error);
+          return null;
+        }
 
+        const { email, password } = validatedFields.data;
+        console.log("🟢 [AUTHORIZE] Валидация пройдена. Email:", email);
+
+        try {
           const { data: existingAccount } = (await api.accounts.getByProviderId(
             email,
           )) as ActionResponse<IAccountDoc>;
 
-          if (!existingAccount) return null;
+          console.log("🔍 [AUTHORIZE] Результат поиска аккаунта:", existingAccount);
+
+          if (!existingAccount) {
+            console.log("🔴 [AUTHORIZE] Аккаунт НЕ найден в базе!");
+            return null;
+          }
+
+          if (!existingAccount.password) {
+            console.log("🔴 [AUTHORIZE] У аккаунта нет пароля (возможно, OAuth)!");
+            return null;
+          }
+
+          const isValidPassword = await bcrypt.compare(
+            password,
+            existingAccount.password,
+          );
+
+          console.log("🔑 [AUTHORIZE] Пароль верный?", isValidPassword);
+
+          if (!isValidPassword) {
+            console.log("🔴 [AUTHORIZE] Неверный пароль!");
+            return null;
+          }
 
           const { data: existingUser } = (await api.users.getById(
             existingAccount.userId.toString(),
           )) as ActionResponse<IUserDoc>;
 
-          if (!existingUser) return null;
+          console.log("👤 [AUTHORIZE] Результат поиска пользователя:", existingUser);
 
-          const isValidPassword = await bcrypt.compare(
-            password,
-            existingAccount.password!,
-          );
-
-          if (isValidPassword) {
-            return {
-              id: existingUser.id,
-              name: existingUser.name,
-              email: existingUser.email,
-              image: existingUser.image,
-            };
+          if (!existingUser) {
+            console.log("🔴 [AUTHORIZE] Пользователь НЕ найден по userId!");
+            return null;
           }
+
+          console.log("✅ [AUTHORIZE] Успешный вход! Возвращаем пользователя.");
+          return {
+            id: existingUser.id,
+            name: existingUser.name,
+            email: existingUser.email,
+            image: existingUser.image,
+          };
+        } catch (error) {
+          console.error("💥 [AUTHORIZE] КРИТИЧЕСКАЯ ОШИБКА:", error);
+          return null;
         }
-        return null;
       },
     }),
   ],
 
   callbacks: {
     async signIn({ user, profile, account }) {
+      console.log("🟡 [SIGNIN CALLBACK] account type:", account?.type);
+      
       if (account?.type === "credentials") return true;
       if (!account?.provider) return false;
 
