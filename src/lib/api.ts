@@ -7,7 +7,10 @@ import { IAccount } from "@/database/account.model";
 import { IUser } from "@/database/user.model";
 import { APIResponse } from "@/types/global";
 
+// Базовый URL без /api
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+// Префикс для всех API-запросов
+const API_PREFIX = `${API_BASE_URL}/api`;
 
 const createCrud = <T>(basePath: string) => ({
   getAll: async () => fetchHandler<T[]>(`${basePath}`),
@@ -36,7 +39,7 @@ export const api = {
       user,
     }: SignInWithOAuthResponseType) =>
       fetchHandler<SignInWithOAuthResponseType>(
-        `${API_BASE_URL}/auth/sign-in-with-oauth`,
+        `${API_PREFIX}/auth/sign-in-with-oauth`,
         {
           method: "POST",
           body: JSON.stringify({ provider, providerAccountId, user }),
@@ -44,17 +47,17 @@ export const api = {
       ),
   },
   users: {
-    ...createCrud<IUser>(`${API_BASE_URL}/users`),
+    ...createCrud<IUser>(`${API_PREFIX}/users`),
     getByEmail: async (email: string) =>
-      fetchHandler<IUser>(`${API_BASE_URL}/users/email`, {
+      fetchHandler<IUser>(`${API_PREFIX}/users/email`, {
         method: "POST",
         body: JSON.stringify({ email }),
       }),
   },
   accounts: {
-    ...createCrud<IAccount>(`${API_BASE_URL}/accounts`),
+    ...createCrud<IAccount>(`${API_PREFIX}/accounts`),
     getByProviderId: async (providerAccountId: string) =>
-      fetchHandler<IAccount>(`${API_BASE_URL}/accounts/provider`, {
+      fetchHandler<IAccount>(`${API_PREFIX}/accounts/provider`, {
         method: "POST",
         body: JSON.stringify({ providerAccountId }),
       }),
@@ -69,7 +72,7 @@ export const api = {
           providerMetadata: unknown;
           sources: unknown;
         }>
-      >(`${API_BASE_URL}/ai/answers`, {
+      >(`${API_PREFIX}/ai/answers`, {
         method: "POST",
         body: JSON.stringify({ question, content, userAnswer }),
         timeout: 100000,
